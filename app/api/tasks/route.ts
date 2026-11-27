@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -26,7 +26,8 @@ export async function POST(req: Request) {
   const [task] = await db.insert(tasks).values({ userId: user.id, goal, status: "queued" }).returning();
 
   // Run the agent in the background; the client follows progress via the task page polling the DB.
-  runTask(task.id, goal).catch(() => {});
+  // after() keeps the function alive on serverless hosts (Vercel) until the run finishes.
+  after(() => runTask(task.id, goal).catch(() => {}));
 
   return NextResponse.json({ id: task.id });
 }
