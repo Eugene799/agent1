@@ -70,6 +70,9 @@ export function Markdown({ text }: { text: string }) {
             padding: "var(--space-3)",
             overflowX: "auto",
             fontSize: 13,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            overflowWrap: "anywhere",
           }}
         >
           <code style={{ fontFamily: "var(--font-mono)" }}>{code.join("\n")}</code>

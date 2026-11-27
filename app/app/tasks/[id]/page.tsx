@@ -101,12 +101,18 @@ export default function TaskPage() {
                         border: "1px solid var(--border, #ddd)",
                         borderRadius: 6,
                         fontSize: 13,
+                        overflowX: "hidden",
                       }}
                     >
                       <strong style={{ fontFamily: "monospace" }}>{tc.name}</strong>
-                      <pre style={{ whiteSpace: "pre-wrap", margin: "var(--space-1) 0 0", fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
-                        {`in: ${tc.input}\nout: ${tc.output}`}
-                      </pre>
+                      <div style={{ marginTop: "var(--space-1)", color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>
+                        <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "anywhere" }}>
+                          {"in: " + tc.input}
+                        </div>
+                        <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "anywhere" }}>
+                          {"out: " + tc.output}
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </details>
