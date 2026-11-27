@@ -3,8 +3,11 @@ import { db } from "@/db";
 import { tasks as tasksTable, taskSteps, taskReports, taskToolCalls } from "@/db/schema";
 import { eq, asc } from "drizzle-orm";
 import { agentTools } from "@/lib/tools";
+import { ollamaConfigured, ollamaModel } from "@/lib/ollama";
 
-const MODEL = process.env.AI_MODEL ?? "openai/gpt-4o-mini";
+const MODEL = ollamaConfigured()
+  ? ollamaModel()
+  : process.env.AI_MODEL ?? "openai/gpt-4o-mini";
 
 const TOOL_NOTES = [
   "You have tools available:",
@@ -54,7 +57,10 @@ async function executeStepWithTools(system: string, prompt: string, stepId: stri
 }
 
 function aiConfigured() {
-  return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY || process.env.AI_API_KEY);
+  return (
+    ollamaConfigured() ||
+    Boolean(process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY || process.env.AI_API_KEY)
+  );
 }
 
 async function callModel(system: string, prompt: string): Promise<string> {
@@ -79,7 +85,7 @@ export async function planSteps(goal: string): Promise<string[]> {
 export async function runTask(taskId: string, goal: string) {
   if (!aiConfigured()) {
     await db.update(tasksTable).set({ status: "error" }).where(eq(tasksTable.id, taskId));
-    throw new Error("AI is not configured. Set AI_GATEWAY_API_KEY or OPENAI_API_KEY.");
+    throw new Error("AI is not configured. Set OLLAMA_API_KEY, AI_GATEWAY_API_KEY or OPENAI_API_KEY.");
   }
 
   try {

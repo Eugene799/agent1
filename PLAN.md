@@ -90,3 +90,23 @@ Goal: agent that acts, not just writes.
 Acceptance: a task like "research X and summarize" produces cited findings
 (when `EXA_API_KEY` is configured; verified locally without the key by direct
 tool execution and a seeded trace in the UI).
+
+## Phase 4: Live streaming run view and run management
+Goal: the run view feels live and the model output reads well; users manage
+their runs. The agent now runs on Ollama (`OLLAMA_API_KEY` is configured and
+verified with a real chat reply).
+- [x] SSE endpoint `GET /api/tasks/[id]/stream` that pushes the full task state
+  (task, steps, report, tool traces) as JSON lines while the run is queued or
+  running, and closes when the run finishes; auth-scoped like the REST route
+- [x] Run view uses the SSE stream while a run is queued/running (no polling),
+  falls back to one fetch for finished runs
+- [x] Step outputs and the final report render as markdown (dependency-free
+  renderer: headings, bold/italic, inline code, fenced code, lists, links)
+- [x] Delete a run: server action scoped to the owning user, button on each
+  run card in the history list
+- [x] `npm run build` passes; browser E2E at 390px and 1280px: sign-up, run a
+  real goal through Ollama, watch steps arrive live, reload persists, delete
+  removes the run from history
+Acceptance: a signed-in user sees steps appear in the run view as the agent
+completes them without polling, output reads as formatted markdown, and
+deleted runs disappear from history and the database.

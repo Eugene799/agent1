@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Markdown } from "@/lib/markdown";
 
 type ToolCall = { id: string; name: string; input: string; output: string };
 type Step = { id: string; idx: number; title: string; output: string; status: string };
@@ -19,29 +20,37 @@ export default function TaskPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
+  const live = data ? data.task.status === "running" || data.task.status === "queued" : true;
+
   useEffect(() => {
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
-
-    async function poll() {
+    if (data && !live) return;
+    let firstFrame = false;
+    const source = new EventSource(`/api/tasks/${params.id}/stream`);
+    source.onmessage = (event) => {
+      firstFrame = true;
       try {
-        const res = await fetch(`/api/tasks/${params.id}`);
-        if (res.status === 404) { setNotFound(true); return; }
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error ?? "Failed to load task");
-        if (stop) return;
-        setData(json);
-        if (json.task.status === "running" || json.task.status === "queued") {
-          timer = setTimeout(poll, 2500);
-        }
-      } catch (err) {
-        if (!stop) setError(err instanceof Error ? err.message : "Failed to load task");
+        const parsed = JSON.parse(event.data) as TaskData;
+        setData(parsed);
+        if (parsed.task.status === "done" || parsed.task.status === "error") source.close();
+      } catch {
+        // ignore malformed frame; next frame supersedes it
       }
-    }
-
-    poll();
-    return () => { stop = true; clearTimeout(timer); };
-  }, [params.id]);
+    };
+    source.onerror = () => {
+      // EventSource reconnects on its own; only give up if nothing ever arrived
+      // and the server rejected the connection outright.
+      if (!firstFrame && !data) {
+        fetch(`/api/tasks/${params.id}`)
+          .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+          .then((json: TaskData & { toolCalls: never[] }) => {
+            setData({ ...json, toolCalls: {} });
+          })
+          .catch(() => setError("Lost connection to the run stream. Refresh the page."));
+      }
+    };
+    return () => source.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id, live]);
 
   if (notFound) return <main><p style={{ color: "var(--muted)" }}>Task not found. <Link href="/app">Back to your tasks</Link></p></main>;
   if (error) return <main><p className="error-text">{error}</p><Link href="/app">Back to your tasks</Link></main>;
@@ -55,6 +64,7 @@ export default function TaskPage() {
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
         <h1 style={{ fontSize: 22, marginBottom: 0 }}>Goal</h1>
         <span className={`badge badge-${task.status}`}>{task.status}</span>
+        {live && <span style={{ color: "var(--muted)", fontSize: 13 }}>streaming…</span>}
       </div>
       <p style={{ fontSize: 17 }}>{task.goal}</p>
 
@@ -70,9 +80,9 @@ export default function TaskPage() {
                 <strong>{step.title}</strong>
               </div>
               {step.output && (
-                <p style={{ whiteSpace: "pre-wrap", color: "var(--text)", marginBottom: 0, marginTop: "var(--space-3)" }}>
-                  {step.output}
-                </p>
+                <div style={{ marginTop: "var(--space-3)", color: "var(--text)" }}>
+                  <Markdown text={step.output} />
+                </div>
               )}
               {(() => {
                 const trace = toolCalls?.[step.id] ?? [];
@@ -94,9 +104,8 @@ export default function TaskPage() {
                       }}
                     >
                       <strong style={{ fontFamily: "monospace" }}>{tc.name}</strong>
-                      <pre style={{ whiteSpace: "pre-wrap", margin: "var(--space-1) 0 0", fontSize: 12, color: "var(--muted)" }}>
-                        in: {tc.input}
-                        {"\n"}out: {tc.output}
+                      <pre style={{ whiteSpace: "pre-wrap", margin: "var(--space-1) 0 0", fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
+                        {`in: ${tc.input}\nout: ${tc.output}`}
                       </pre>
                     </div>
                   ))}
@@ -110,9 +119,9 @@ export default function TaskPage() {
 
       {report && (
         <>
-          <h2 style={{ fontSize: 18, marginTop: "var(--space-8)" }}>Final report</h2>
+          <h2 style={{ fontSize: 18, marginTop: "var(--space-8)" }}>Report</h2>
           <div className="card" style={{ borderColor: "var(--accent)" }}>
-            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{report.summary}</p>
+            <Markdown text={report.summary} />
           </div>
         </>
       )}

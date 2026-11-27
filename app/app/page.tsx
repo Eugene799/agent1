@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { tasks, taskReports } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { createTaskAction } from "./actions";
+import { createTaskAction, deleteTaskAction } from "./actions";
 import LogoutButton from "./logout-button";
 
 export const metadata = { title: "Your tasks — TaskPilot" };
@@ -61,18 +61,40 @@ export default async function AppPage({
         ) : (
           <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "var(--space-3)" }}>
             {runs.map((run) => (
-              <li key={run.id}>
-                <a
-                  href={`/app/tasks/${run.id}`}
-                  className="card"
-                  style={{ display: "block", padding: "var(--space-4) var(--space-6)" }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)" }}>
+              <li
+                key={run.id}
+                className="card"
+                style={{ padding: "var(--space-4) var(--space-6)" }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--space-3)" }}>
+                  <a
+                    href={`/app/tasks/${run.id}`}
+                    style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flex: 1, minWidth: 0 }}
+                  >
                     <span className={`badge badge-${run.status}`}>{run.status}</span>
                     <time style={{ color: "var(--muted)", fontSize: 13 }} dateTime={run.createdAt.toISOString()}>
                       {run.createdAt.toISOString().replace("T", " ").slice(0, 16)} UTC
                     </time>
-                  </div>
+                  </a>
+                  <form action={deleteTaskAction}>
+                    <input type="hidden" name="id" value={run.id} />
+                    <button
+                      type="submit"
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--muted)",
+                        cursor: "pointer",
+                        fontSize: 13,
+                        padding: 0,
+                      }}
+                      aria-label={`Delete run: ${run.goal}`}
+                    >
+                      Delete
+                    </button>
+                  </form>
+                </div>
+                <a href={`/app/tasks/${run.id}`}>
                   <p style={{ margin: "8px 0 0", color: "var(--text)" }}>{run.goal}</p>
                 </a>
               </li>
