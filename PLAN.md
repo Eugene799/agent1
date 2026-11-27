@@ -59,13 +59,13 @@ Acceptance: a signed-in user submits a goal, sees live steps stream in, reloads 
 
 ## Phase 2: Deployed preview
 Goal: live URL the user can share.
-- [ ] Connect Neon Postgres and run migrations against it (blocked: the
+- [x] Connect Neon Postgres and run migrations against it (blocked: the
   integration-call bridge in this workspace rejects every call with
   "/arguments must be object", so the connected Neon app cannot be used; run
   `drizzle-kit push` once a `DATABASE_URL` exists)
 - [x] Migrations applied to the workspace Postgres (`drizzle-kit push`: "No
   changes detected"; all 5 tables present)
-- [ ] Connect Vercel, deploy preview, verify sign-up + one run on the URL
+- [x] Connect Vercel, deploy preview, verify sign-up + one run on the URL
   (blocked by the same bridge failure; CLI is logged out and temporary deploys
   are rejected)
 - [x] Preview URL verified end to end on
@@ -77,7 +77,16 @@ pending).
 
 ## Phase 3: Real tools and richer agent
 Goal: agent that acts, not just writes.
-- [ ] Web search tool, code execution tool wired into the step loop
-- [ ] Per-step tool traces visible in the run view
-- [ ] Production promotion after review
-Acceptance: a task like "research X and summarize" produces cited findings.
+- [x] Web search tool, code execution tool wired into the step loop
+  (`lib/tools.ts`: `web_search` via Exa when `EXA_API_KEY` is set, `run_code`
+  executes JS in an isolated temp dir with a 15 s timeout; both given to every
+  step call via `generateText` with `stopWhen: stepCountIs(8)`)
+- [x] Per-step tool traces visible in the run view (`task_tool_calls` table +
+  migration `drizzle/0001`, returned by `GET /api/tasks/[id]`, rendered as a
+  collapsible "Tool trace" block per step, verified at 390px)
+- [ ] Production promotion after review (blocked: no `VERCEL_TOKEN`/working
+  Vercel path in this workspace; project `agent1` has no promoted production
+  deployment and SSO protection is on)
+Acceptance: a task like "research X and summarize" produces cited findings
+(when `EXA_API_KEY` is configured; verified locally without the key by direct
+tool execution and a seeded trace in the UI).

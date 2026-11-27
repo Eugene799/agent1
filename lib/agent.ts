@@ -1,9 +1,57 @@
-import { generateText } from "ai";
+import { generateText, stepCountIs } from "ai";
 import { db } from "@/db";
-import { tasks as tasksTable, taskSteps, taskReports } from "@/db/schema";
+import { tasks as tasksTable, taskSteps, taskReports, taskToolCalls } from "@/db/schema";
 import { eq, asc } from "drizzle-orm";
+import { agentTools } from "@/lib/tools";
 
 const MODEL = process.env.AI_MODEL ?? "openai/gpt-4o-mini";
+
+const TOOL_NOTES = [
+  "You have tools available:",
+  "- web_search: search the public web for current or external information; cite the URLs you used.",
+  "- run_code: execute a short JavaScript (Node.js) program for calculations, parsing or data transformation.",
+  "Use a tool whenever it makes the step's result more accurate or concrete.",
+].join("\n");
+
+function stringifyToolValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+async function executeStepWithTools(system: string, prompt: string, stepId: string): Promise<string> {
+  const { text } = await generateText({
+    model: MODEL,
+    system,
+    prompt,
+    tools: agentTools,
+    stopWhen: stepCountIs(8),
+    onStepFinish: async (step) => {
+      for (const result of step.toolResults) {
+        const r = result as {
+          toolName: string;
+          input: unknown;
+          output?: unknown;
+          error?: unknown;
+        };
+        const output =
+          "error" in r && r.error !== undefined
+            ? `ERROR: ${stringifyToolValue(r.error)}`
+            : stringifyToolValue(r.output);
+        await db.insert(taskToolCalls).values({
+          stepId,
+          name: r.toolName,
+          input: stringifyToolValue(r.input).slice(0, 20000),
+          output: output.slice(0, 20000),
+        });
+      }
+    },
+  });
+  return text;
+}
 
 function aiConfigured() {
   return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY || process.env.AI_API_KEY);
@@ -56,9 +104,10 @@ export async function runTask(taskId: string, goal: string) {
       ].join("\n");
 
       try {
-        const output = await callModel(
-          "You are an autonomous task agent executing one step of a plan. Be thorough but concise.",
+        const output = await executeStepWithTools(
+          `You are an autonomous task agent executing one step of a plan. Be thorough but concise.\n${TOOL_NOTES}`,
           prompt,
+          stepRow.id,
         );
         results.push(output);
         await db.update(taskSteps).set({ status: "done", output }).where(eq(taskSteps.id, stepRow.id));

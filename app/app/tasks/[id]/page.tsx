@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+type ToolCall = { id: string; name: string; input: string; output: string };
 type Step = { id: string; idx: number; title: string; output: string; status: string };
 type TaskData = {
   task: { id: string; goal: string; status: string };
   steps: Step[];
   report: { summary: string } | null;
+  toolCalls?: Record<string, ToolCall[]>;
 };
 
 export default function TaskPage() {
@@ -45,7 +47,7 @@ export default function TaskPage() {
   if (error) return <main><p className="error-text">{error}</p><Link href="/app">Back to your tasks</Link></main>;
   if (!data) return <main><div className="card" style={{ height: 120 }} aria-busy="true" /></main>;
 
-  const { task, steps, report } = data;
+  const { task, steps, report, toolCalls } = data;
 
   return (
     <main>
@@ -72,6 +74,35 @@ export default function TaskPage() {
                   {step.output}
                 </p>
               )}
+              {(() => {
+                const trace = toolCalls?.[step.id] ?? [];
+                if (trace.length === 0) return null;
+                return (
+                <details style={{ marginTop: "var(--space-3)" }}>
+                  <summary style={{ cursor: "pointer", color: "var(--muted)", fontSize: 13 }}>
+                    Tool trace ({trace.length} call{trace.length === 1 ? "" : "s"})
+                  </summary>
+                  {trace.map((tc) => (
+                    <div
+                      key={tc.id}
+                      style={{
+                        marginTop: "var(--space-2)",
+                        padding: "var(--space-2) var(--space-3)",
+                        border: "1px solid var(--border, #ddd)",
+                        borderRadius: 6,
+                        fontSize: 13,
+                      }}
+                    >
+                      <strong style={{ fontFamily: "monospace" }}>{tc.name}</strong>
+                      <pre style={{ whiteSpace: "pre-wrap", margin: "var(--space-1) 0 0", fontSize: 12, color: "var(--muted)" }}>
+                        in: {tc.input}
+                        {"\n"}out: {tc.output}
+                      </pre>
+                    </div>
+                  ))}
+                </details>
+                );
+              })()}
             </li>
           ))}
         </ol>

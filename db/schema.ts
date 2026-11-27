@@ -1,5 +1,6 @@
 import { pgTable, text, timestamp, integer, uuid, index } from "drizzle-orm/pg-core";
 
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -52,3 +53,18 @@ export const taskReports = pgTable("task_reports", {
   summary: text("summary").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const taskToolCalls = pgTable(
+  "task_tool_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    stepId: uuid("step_id")
+      .notNull()
+      .references(() => taskSteps.id, { onDelete: "cascade" }),
+    name: text("name").notNull(), // web_search | run_code
+    input: text("input").notNull().default(""), // JSON of tool arguments
+    output: text("output").notNull().default(""), // JSON or text of tool result
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("task_tool_calls_step_idx").on(t.stepId)],
+);
